@@ -79,7 +79,7 @@ claude plugin uninstall hebrew-rtl-replies@hebrew-rtl-replies
 - רק התשובות של <span dir="ltr">Claude</span> מושפעות. ההודעות שאתם כותבים נשארות כמו שהן.
 - שורה ארוכה של אנגלית בלבד בתוך פסקה בעברית נשברת כמו טקסט באנגלית.
 - הערות בעברית בתוך בלוק קוד נשארות משמאל לימין. זה בכוונה: כדי לתקן אותן צריך להוסיף לקוד תווים בלתי נראים, והם היו מועתקים יחד עם הקוד.
-- **העתקה:** מילים באנגלית, קוד, שמות קבצים ומספרים מועתקים נקיים. מילה בעברית עם סימן פיסוק צמוד אליה, וסוגריים, מועתקים עם תו כיוון בלתי נראה. כשמעתיקים משפט בעברית למקום שחייב טקסט מדויק, כמו שם קובץ או קוד, כדאי להעתיק מבלוק קוד או להקליד מחדש.
+- **העתקה:** העתקה רגילה (Ctrl+C) מתשובה בעברית יוצאת מילה בכל שורה, עם תווי כיוון בלתי נראים, כי כל מילה מצוירת בנפרד. לכן מעל תיבת ההודעה יש כפתור **העתק נקי**: מסמנים קטע ולוחצים, והוא מועתק בדיוק כמו שהוא נקרא, בשורה אחת ובלי תווים נסתרים. כדי להעתיק תשובה שלמה יש את כפתור ההעתקה של האפליקציה עצמה, שמעתיק נקי.
 
 ## משוב ודיווח על תקלות
 
@@ -113,7 +113,7 @@ Then restart the Claude desktop app. Inside a Claude Code terminal session, `/pl
 
 **Tests:** `claude plugin test .` (unit tests for the parser in `test/rtl.test.ts`, render tests in `test/render.test.tsx`).
 
-**Limitations:** desktop app only; slightly different font in right-to-left paragraphs; inline code has no background there; only Claude's replies are affected; Hebrew comments inside code blocks stay left to right, on purpose, since fixing them would put invisible direction marks into code you copy. **Copying:** English words, code, file names and numbers copy clean; a Hebrew word with punctuation on its edge, and brackets, copy with an invisible direction mark, so for text that must be exact (a file name, code), copy from a code block or retype it.
+**Limitations:** desktop app only; slightly different font in right-to-left paragraphs; inline code has no background there; only Claude's replies are affected; Hebrew comments inside code blocks stay left to right, on purpose, since fixing them would put invisible direction marks into code you copy. **Copying:** a plain copy (Ctrl+C) out of a right-to-left reply comes out one word per line, with invisible direction marks, since each word is drawn on its own. So a **העתק נקי** (clean copy) button sits above the prompt box: select some text and press it, and it is copied as it reads, in one line with no hidden marks; to copy a whole reply, use the app's own copy button on it, which copies clean.
 
 ## Feedback
 

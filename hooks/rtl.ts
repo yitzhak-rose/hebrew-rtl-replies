@@ -463,3 +463,47 @@ export function embedding(it: Item): string {
 export function describe(items: Item[]): string {
   return items.map(i => `[${i.kind}${i.glue ? '+' : ''}:${joined(i)}]`).join(' ')
 }
+
+// ---------------------------------------------------------------- copying
+
+const MARKS = /[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g
+
+/** A reply as it reads on screen, line by line: what a clean copy gives back. */
+export function shownText(blocks: Block[]): string {
+  const out: string[] = []
+  for (const b of blocks) {
+    if (b.kind === 'md') {
+      out.push(b.text)
+      continue
+    }
+    for (const ln of b.lines) {
+      if (ln.type === 'rule') continue
+      const words = ln.items.map((it, n) => (n === 0 || it.glue ? '' : ' ') + joined(it)).join('')
+      out.push((ln.quote ? '> '.repeat(ln.quote) : '') + words)
+    }
+  }
+  return out.join('\n')
+}
+
+/** A selection copied out of a right-to-left reply, put back together.
+ *
+ * Each item is drawn as its own box, so the browser copies one item per line ("ב-" and "React"
+ * apart), with the direction marks. The marks and spaces are dropped and what is left is found in
+ * the reply as shown, letter for letter, so the copy gets the reply's own spaces and line breaks.
+ * A selection not found there gets its pieces joined by spaces. */
+export function cleanCopy(selected: string, shown?: string): string {
+  const bare = selected.replace(MARKS, '')
+  const fallback = bare.split(/\s+/).filter(Boolean).join(' ')
+  const want = bare.replace(/\s+/g, '')
+  if (!want || !shown) return fallback
+  const at: number[] = []
+  let flat = ''
+  for (let i = 0; i < shown.length; i++) {
+    if (/\s/.test(shown[i]!)) continue
+    at.push(i)
+    flat += shown[i]
+  }
+  const k = flat.indexOf(want)
+  if (k < 0) return fallback
+  return shown.slice(at[k]!, at[k + want.length - 1]! + 1)
+}

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { describe, embedding, group, isRtl, joined, parse, tokens } from '../hooks/rtl'
+import { cleanCopy, describe, embedding, group, isRtl, joined, parse, shownText, tokens } from '../hooks/rtl'
 import type { Block } from '../hooks/rtl'
 
 const d = (s: string) => describe(group(tokens(s)))
@@ -268,4 +268,50 @@ test('inline code at the end of a sentence keeps the period outside', async () =
 test('an empty or symbol-only line does not throw', async () => {
   expect(d('')).toBe('')
   expect(d('🙂 ✓ →')).toBe('[neu:🙂] [neu:✓] [neu:→]')
+})
+
+// What the browser puts on the clipboard from a drawn reply: one item per line, each with the
+// space before it (a no-break space) and its direction mark, as register.tsx draws them.
+const PDF_ = String.fromCharCode(0x202c)
+const NB = String.fromCharCode(0xa0)
+function browserCopy(text: string): string {
+  const out: string[] = []
+  for (const b of parse(text)) {
+    if (b.kind !== 'rtl') continue
+    for (const ln of b.lines) {
+      if (ln.type !== 'text') continue
+      ln.items.forEach((it, n) => {
+        const open = embedding(it)
+        const gap = n === ln.items.length - 1 || ln.items[n + 1]?.glue ? '' : NB
+        out.push(gap + open + joined(it) + (open ? PDF_ : ''))
+      })
+    }
+  }
+  return out.join('\n')
+}
+
+const REPLY = [
+  'כשמפתחים ב-React עם TypeScript, כדאי להשתמש ב-`useEffect`.',
+  'החישוב: 1,200 × 21 = 25,200 צעדים (בערך).',
+].join('\n\n')
+
+test('a clean copy of a whole reply gives the lines as they read', () => {
+  const shown = shownText(parse(REPLY))
+  const got = cleanCopy(browserCopy(REPLY), shown)
+  expect(got).toBe(
+    'כשמפתחים ב-React עם TypeScript, כדאי להשתמש ב-useEffect.\nהחישוב: 1,200 × 21 = 25,200 צעדים (בערך).',
+  )
+  expect(/[‎‏‪-‮⁦-⁩ ]/.test(got)).toBe(false)
+})
+
+test('a clean copy of part of a line, starting and ending inside words', () => {
+  const shown = shownText(parse(REPLY))
+  const full = browserCopy(REPLY).split('\n')
+  // from "פתחים" (inside the first word) to "Type" (inside TypeScript)
+  const sel = ['פתחים', ...full.slice(1, 4), NB + 'Type'].join('\n')
+  expect(cleanCopy(sel, shown)).toBe('פתחים ב-React עם Type')
+})
+
+test('a selection not found in the reply has its words joined by spaces', () => {
+  expect(cleanCopy(`שלום${NB}\nעולם\n${String.fromCharCode(0x202b)}(גדול)${PDF_}`)).toBe('שלום עולם (גדול)')
 })

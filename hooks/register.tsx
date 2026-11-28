@@ -1,11 +1,47 @@
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
-import { PDF, RTL, embedding, joined, parse } from './rtl'
+import { PDF, RTL, cleanCopy, embedding, joined, parse, shownText } from './rtl'
 import type { Item, Line, Style } from './rtl'
 
 const NBSP = ' '
 
+// The replies drawn in this session, as they read: where a selection is looked for.
+const drawn = new Map<string, string>()
+
+// A plain copy out of a drawn reply comes out one word per line (each word is its own box), so a
+// button above the prompt copies the selection clean, as it reads. The app's own copy button on a
+// reply already copies the whole reply clean, so this one copies only what was selected.
+async function cleanCopyPress($: EngineInterface) {
+  const sel = (await $.ui.selection().catch(() => undefined))?.text
+  if (!sel?.trim()) {
+    $.ui.toast('סמנו קודם את הקטע שרוצים להעתיק')
+    return
+  }
+  let text = cleanCopy(sel)
+  for (const shown of drawn.values()) {
+    const part = cleanCopy(sel, shown)
+    if (part && shown.includes(part)) {
+      text = part
+      break
+    }
+  }
+  const r = await $.ui.copy({ text, surface: 'desktop' })
+  $.ui.toast(r.isCopied ? 'הועתק' : 'ההעתקה נכשלה')
+}
+
 export const register: Register = on => {
+  on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => {
+    if (e.surface !== 'desktop' || drawn.size === 0 || e.props.hasSurvey) return next(e)
+    const { Box, Button } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="row-reverse">
+        <Button key="clean-copy" dimColor onPress={() => cleanCopyPress($)}>
+          העתק נקי
+        </Button>
+      </Box>
+    )
+  })
+
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     // The terminal orders right-to-left text by itself, and the other surfaces are untested.
     if (e.surface !== 'desktop') return next(e)
@@ -14,6 +50,7 @@ export const register: Register = on => {
 
     const blocks = parse(text)
     if (!blocks.some(b => b.kind === 'rtl')) return next(e)
+    drawn.set(e.requestId, shownText(blocks))
 
     const { Box, Text, Markdown, Link } = $.ui.resolve(e)
 

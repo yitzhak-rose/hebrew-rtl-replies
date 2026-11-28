@@ -44,3 +44,23 @@ test('the terminal is left alone', async $ => {
   expect(await ui.find({ type: 'Text', text: /‫/ })).toBeUndefined()
   await ui.unmount()
 })
+
+test('the clean copy button copies the selection as it reads, and nothing without one', async ($, on) => {
+  const copied: string[] = []
+  let selected: { text: string } | undefined = { text: 'שלום' + String.fromCharCode(0xa0) + '\nל-\nReact' }
+  on('ui.copy', (_, e) => {
+    copied.push(e.text)
+    return { value: { isCopied: true } }
+  })
+  on('ui.selection', () => ({ value: selected }))
+  on('ui.toast', () => ({ value: {} }))
+  const ui = await $.ui.mount({ ...MSG, surface: 'desktop', requestId: 'r1', props: { text: 'שלום ל-React ולכולם.', isFirstOfReply: true } })
+  const band = await $.ui.mount({ plugin: 'hebrew-rtl-replies', component: 'AbovePrompt', surface: 'desktop', props: {} })
+  await band.press({ key: 'clean-copy' })
+  await band.press({ key: 'clean-copy' })
+  selected = undefined
+  await band.press({ key: 'clean-copy' })
+  expect(copied).toEqual(['שלום ל-React', 'שלום ל-React'])
+  await band.unmount()
+  await ui.unmount()
+})
