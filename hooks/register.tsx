@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import { PDF, RTL, cleanCopy, embedding, joined, parse, shownText } from './rtl'
+import { RTL, cleanCopy, drawItems, joined, parse, shownText } from './rtl'
 import type { Item, Line, Style } from './rtl'
 
 const NBSP = ' '
@@ -67,18 +67,15 @@ export const register: Register = on => {
         s
       )
 
-    // An item's text, inside an embedding only where its order needs one (the marks are copied
-    // with the text, so English, code and numbers carry none).
+    // An item's words. No direction marks: the app drops them from the text it draws, and
+    // drawItems() has already cut the signs off right-to-left words, so each box orders itself.
     const body = (it: Item) => {
-      const open = embedding(it)
-      const close = open ? PDF : ''
       const first = it.toks[0]!
-      if (it.toks.every(t => same(t.style, first.style))) return [leaf(open + joined(it) + close, first.style)]
-      const parts = it.toks.flatMap((t, i) => {
+      if (it.toks.every(t => same(t.style, first.style))) return [leaf(joined(it), first.style)]
+      return it.toks.flatMap((t, i) => {
         const l = leaf(t.text, t.style)
         return i === 0 || t.glue ? [l] : [' ', l]
       })
-      return open ? [open, ...parts, close] : parts
     }
 
     const line = (ln: Line) => {
@@ -91,7 +88,7 @@ export const register: Register = on => {
       }
       const { size, bold, quote, indent } = ln
       const dim = quote > 0
-      const items: Item[] = quote > 0 ? [{ kind: 'neu', toks: [{ text: '┃'.repeat(quote), style: {} }] }, ...ln.items] : ln.items
+      const items: Item[] = drawItems(quote > 0 ? [{ kind: 'neu', toks: [{ text: '┃'.repeat(quote), style: {} }] }, ...ln.items] : ln.items)
 
       // Items run right to left and wrap from the right edge. The space between two items is a
       // no-break space at the left of the first, left out when the next is written flush against it.

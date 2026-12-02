@@ -507,3 +507,64 @@ export function cleanCopy(selected: string, shown?: string): string {
   if (k < 0) return fallback
   return shown.slice(at[k]!, at[k + want.length - 1]! + 1)
 }
+
+// ---------------------------------------------------------------- drawing without marks
+
+// A bracket drawn in the right-to-left flow faces the other way, as a right-to-left paragraph
+// mirrors it.
+const MIRROR: Record<string, string> = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<', '«': '»', '»': '«' }
+const LEAD = /^[^\p{L}\p{M}\p{N}]+/u
+const TRAIL = /[^\p{L}\p{M}\p{N}]+$/u
+
+/** A line's items as they are drawn: each in its own left-to-right box, with no direction marks.
+ *
+ * The app drops direction marks from the text it draws, so nothing may lean on them. A sign on the
+ * edge of a right-to-left word ("ריק." or "(כיסוי") is cut off into a box of its own, flush against
+ * the word, and a run of signs into one box per sign, so the row puts each on its side. A bracket
+ * among them is drawn mirrored. Words, English, numbers and links are drawn as they are. */
+export function drawItems(items: Item[]): Item[] {
+  const out: Item[] = []
+  const sign = (c: string, style: Style, glue: boolean | undefined): Item => ({
+    kind: 'neu',
+    toks: [{ text: MIRROR[c] ?? c, style }],
+    glue,
+  })
+  for (const it of items) {
+    // Empty brackets written flush after English ("print()") are part of it.
+    const prev = out[out.length - 1]
+    if (it.kind === 'neu' && it.glue && prev?.kind === 'lat' && /^(\(\)|\[\])$/.test(joined(it))) {
+      out[out.length - 1] = { ...prev, toks: [...prev.toks, { ...it.toks[0]!, glue: true }] }
+      continue
+    }
+    if (it.kind === 'neu') {
+      ;[...joined(it)].forEach((c, i) => out.push(sign(c, it.toks[0]!.style, i === 0 ? it.glue : true)))
+      continue
+    }
+    if (it.kind !== 'rtl') {
+      out.push(it)
+      continue
+    }
+    const toks = it.toks.map(t => ({ ...t }))
+    const first = toks[0]!
+    const lead = first.text.match(LEAD)?.[0] ?? ''
+    first.text = first.text.slice(lead.length)
+    const last = toks[toks.length - 1]!
+    const trail = last.text.match(TRAIL)?.[0] ?? ''
+    last.text = last.text.slice(0, last.text.length - trail.length)
+    let glue = it.glue
+    for (const c of lead) {
+      out.push(sign(c, first.style, glue))
+      glue = true
+    }
+    const core = toks.filter(t => t.text)
+    if (core.length) {
+      out.push({ ...it, toks: core, glue })
+      glue = true
+    }
+    for (const c of trail) {
+      out.push(sign(c, last.style, glue))
+      glue = true
+    }
+  }
+  return out
+}

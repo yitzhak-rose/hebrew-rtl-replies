@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cleanCopy, describe, embedding, group, isRtl, joined, parse, shownText, tokens } from '../hooks/rtl'
+import { cleanCopy, describe, drawItems, embedding, group, isRtl, joined, parse, shownText, tokens } from '../hooks/rtl'
 import type { Block } from '../hooks/rtl'
 
 const d = (s: string) => describe(group(tokens(s)))
@@ -314,4 +314,30 @@ test('a clean copy of part of a line, starting and ending inside words', () => {
 
 test('a selection not found in the reply has its words joined by spaces', () => {
   expect(cleanCopy(`שלום${NB}\nעולם\n${String.fromCharCode(0x202b)}(גדול)${PDF_}`)).toBe('שלום עולם (גדול)')
+})
+
+// The app drops direction marks from drawn text, so a sign on the edge of a Hebrew word is drawn in
+// a box of its own, flush against the word, and a bracket among the signs is drawn mirrored.
+const drawn = (line: string) => {
+  const b = parse(line).find(x => x.kind === 'rtl') as Extract<Block, { kind: 'rtl' }>
+  const ln = b.lines[0]!
+  return ln.type === 'text' ? describe(drawItems(ln.items)) : ''
+}
+
+test('a period after a Hebrew word is drawn on its own, after the word', () => {
+  expect(drawn('- `index.html`: שלד ריק.')).toBe('[neu:•] [lat:index.html] [neu+::] [rtl:שלד] [rtl:ריק] [neu+:.]')
+  expect(drawn('לבצע את ארבעת השלבים?')).toBe('[rtl:לבצע] [rtl:את] [rtl:ארבעת] [rtl:השלבים] [neu+:?]')
+})
+
+test('brackets and quotes around Hebrew are cut off and the brackets mirrored', () => {
+  expect(drawn('(שלום)')).toBe('[neu:)] [rtl+:שלום] [neu+:(]')
+  expect(drawn('**לגבי "אינדקס":** זה קיים.')).toBe('[rtl:לגבי] [neu:"] [rtl+:אינדקס] [neu+:"] [neu+::] [rtl:זה] [rtl:קיים] [neu+:.]')
+})
+
+test('a Hebrew maqaf before English stays flush on both sides', () => {
+  expect(drawn('בדקתי את ה־repo בגיטהאב. יש')).toBe('[rtl:בדקתי] [rtl:את] [rtl:ה] [neu+:־] [lat+:repo] [rtl:בגיטהאב] [neu+:.] [rtl:יש]')
+})
+
+test('empty brackets right after English stay with it', () => {
+  expect(drawn('קראו ל-print() כדי להדפיס')).toBe('[rtl:קראו] [rtl:ל] [neu+:-] [lat+:print()] [rtl:כדי] [rtl:להדפיס]')
 })
